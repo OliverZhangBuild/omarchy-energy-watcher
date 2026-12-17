@@ -57,16 +57,16 @@ Panel {
     }
   }
 
-  function applyInlineFactor(rawText) {
+  function applyInlineFactor(rawText, inputItem) {
     var trimmed = String(rawText || "").trim()
     var n = Number(trimmed)
     if (!isFinite(n) || n <= 0 || n > 200) {
-      factorInput.text = String(root.cldFactor)
+      if (inputItem) inputItem.text = String(root.cldFactor)
       return
     }
     var rounded = Math.round(n * 100) / 100
     root.cldFactorOverride = rounded
-    factorInput.text = String(rounded)
+    if (inputItem) inputItem.text = String(rounded)
     if (!saveFactorProc.running) {
       saveFactorProc.command = [
         "omarchy", "bar", "set",
@@ -99,7 +99,7 @@ Panel {
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  // Shared column widths so Name, Delta %, and Price+Unit align vertically across every row.
+  // Shared column widths so Name, Delta % / Factor, and Price+Unit align vertically.
   readonly property real priceColWidth: Style.space(152)
   readonly property real deltaColWidth: Style.space(66)
   readonly property real colGap: Style.space(10)
@@ -149,7 +149,7 @@ Panel {
           root.marketState = parsed
           root.lastError = ""
         } else {
-          root.lastError = "Retry"
+          root.lastError = "RETRY"
         }
         root.loading = false
       }
@@ -157,7 +157,7 @@ Panel {
     onExited: function(exitCode) {
       if (exitCode !== 0 && root.loading) {
         root.loading = false
-        root.lastError = "Retry"
+        root.lastError = "RETRY"
       }
     }
   }
@@ -219,7 +219,7 @@ Panel {
           width: parent.width
           spacing: Style.space(10)
 
-          // ---- Header row: Title | Click-to-refresh Status | Inline CLD Factor ----
+          // ---- Header row: Title | Top-right clickable UPDATED status ----
           Item {
             width: parent.width
             height: Style.space(28)
@@ -227,7 +227,7 @@ Panel {
             Text {
               anchors.left: parent.left
               anchors.leftMargin: Style.space(16)
-              anchors.right: headerControls.left
+              anchors.right: refreshStatusBtn.left
               anchors.rightMargin: Style.space(8)
               anchors.verticalCenter: parent.verticalCenter
               elide: Text.ElideRight
@@ -240,105 +240,43 @@ Panel {
               font.letterSpacing: 1
             }
 
-            Row {
-              id: headerControls
+            Rectangle {
+              id: refreshStatusBtn
               anchors.right: parent.right
               anchors.rightMargin: Style.space(16)
               anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(8)
+              width: refreshStatusLabel.implicitWidth + Style.space(10)
+              height: Style.space(22)
+              radius: Style.space(4)
+              color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
 
-              // Clickable status label acts as the manual refresh button
-              Rectangle {
-                id: refreshStatusBtn
-                anchors.verticalCenter: parent.verticalCenter
-                width: refreshStatusLabel.implicitWidth + Style.space(10)
-                height: Style.space(22)
-                radius: Style.space(4)
-                color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
-
-                Text {
-                  id: refreshStatusLabel
-                  anchors.centerIn: parent
-                  text: {
-                    if (root.loading) return "Updating..."
-                    if (root.lastError !== "") return root.lastError
-                    return root.marketState.ok ? "Updated" : "Update"
-                  }
-                  textFormat: Text.PlainText
-                  color: root.lastError !== ""
-                    ? "#f87171"
-                    : (refreshMouse.containsMouse ? root.fgColor : root.mutedColor)
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.bodySmall
+              Text {
+                id: refreshStatusLabel
+                anchors.centerIn: parent
+                text: {
+                  if (root.loading) return "UPDATING..."
+                  if (root.lastError !== "") return root.lastError
+                  return root.marketState.ok ? "UPDATED" : "UPDATE"
                 }
-
-                MouseArea {
-                  id: refreshMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.refresh()
-                }
+                textFormat: Text.PlainText
+                color: root.lastError !== ""
+                  ? "#f87171"
+                  : (refreshMouse.containsMouse ? root.fgColor : root.mutedColor)
+                font.family: root.monoFont
+                font.pixelSize: Style.font.bodySmall
               }
 
-              // Inline editable CLD conversion factor
-              Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(4)
-
-                Text {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: "×"
-                  textFormat: Text.PlainText
-                  color: root.mutedColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.bodySmall
-                }
-
-                Rectangle {
-                  width: Style.space(52)
-                  height: Style.space(22)
-                  radius: Style.space(4)
-                  color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
-                  border.width: 1
-                  border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
-
-                  TextInput {
-                    id: factorInput
-                    anchors.fill: parent
-                    anchors.leftMargin: Style.space(4)
-                    anchors.rightMargin: Style.space(4)
-                    verticalAlignment: TextInput.AlignVCenter
-                    horizontalAlignment: TextInput.AlignHCenter
-                    text: String(root.cldFactor)
-                    color: root.fgColor
-                    selectionColor: Qt.rgba(1, 1, 1, 0.28)
-                    selectedTextColor: root.fgColor
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.bodySmall
-                    maximumLength: 8
-                    selectByMouse: true
-                    clip: true
-
-                    onAccepted: {
-                      root.applyInlineFactor(text)
-                      keyCatcher.forceActiveFocus()
-                    }
-                    onEditingFinished: {
-                      root.applyInlineFactor(text)
-                    }
-                    Keys.onEscapePressed: function(event) {
-                      text = String(root.cldFactor)
-                      keyCatcher.forceActiveFocus()
-                      event.accepted = true
-                    }
-                  }
-                }
+              MouseArea {
+                id: refreshMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.refresh()
               }
             }
           }
 
-          // ---- LNG & Natural Gas section ----
+          // ---- LNG section ----
           Column {
             width: parent.width
             spacing: Style.space(4)
@@ -346,7 +284,7 @@ Panel {
             PanelSeparator { foreground: root.fgColor }
 
             PanelSectionHeader {
-              text: "LNG & NATURAL GAS"
+              text: "LNG"
               leftPadding: Style.space(16)
               foreground: root.fgColor
               fontFamily: root.monoFont
@@ -378,6 +316,7 @@ Panel {
                   font.bold: true
                 }
 
+                // Standard delta % column (for all rows except CLD RMB)
                 Text {
                   id: gasDeltaText
                   anchors.right: gasPriceText.left
@@ -385,7 +324,7 @@ Panel {
                   anchors.baseline: gasPriceText.baseline
                   width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
-                  visible: modelData.changeText !== ""
+                  visible: !modelData.isCldRmb && modelData.changeText !== ""
                   text: modelData.changeText
                   textFormat: Text.PlainText
                   color: modelData.direction > 0
@@ -393,6 +332,65 @@ Panel {
                     : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
                   font.family: root.monoFont
                   font.pixelSize: Style.font.bodySmall
+                }
+
+                // Inline × [factor] input placed in the delta column of the CLD RMB row
+                Row {
+                  id: inlineFactorRow
+                  anchors.right: gasPriceText.left
+                  anchors.rightMargin: root.colGap
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: modelData.isCldRmb === true
+                  spacing: Style.space(4)
+
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"
+                    textFormat: Text.PlainText
+                    color: root.mutedColor
+                    font.family: root.monoFont
+                    font.pixelSize: Style.font.bodySmall
+                  }
+
+                  Rectangle {
+                    width: Style.space(52)
+                    height: Style.space(20)
+                    radius: Style.space(4)
+                    color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
+                    border.width: 1
+                    border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
+
+                    TextInput {
+                      id: factorInput
+                      anchors.fill: parent
+                      anchors.leftMargin: Style.space(4)
+                      anchors.rightMargin: Style.space(4)
+                      verticalAlignment: TextInput.AlignVCenter
+                      horizontalAlignment: TextInput.AlignHCenter
+                      text: String(root.cldFactor)
+                      color: root.fgColor
+                      selectionColor: Qt.rgba(1, 1, 1, 0.28)
+                      selectedTextColor: root.fgColor
+                      font.family: root.monoFont
+                      font.pixelSize: Style.font.bodySmall
+                      maximumLength: 8
+                      selectByMouse: true
+                      clip: true
+
+                      onAccepted: {
+                        root.applyInlineFactor(text, factorInput)
+                        keyCatcher.forceActiveFocus()
+                      }
+                      onEditingFinished: {
+                        root.applyInlineFactor(text, factorInput)
+                      }
+                      Keys.onEscapePressed: function(event) {
+                        text = String(root.cldFactor)
+                        keyCatcher.forceActiveFocus()
+                        event.accepted = true
+                      }
+                    }
+                  }
                 }
 
                 Text {
@@ -406,13 +404,13 @@ Panel {
                   textFormat: Text.PlainText
                   color: root.mutedColor
                   font.family: root.monoFont
-                  font.pixelSize: Style.font.body
+                  font.pixelSize: modelData.isCldRmb ? Style.font.bodySmall : Style.font.body
                 }
               }
             }
           }
 
-          // ---- Crude Oil & FX section ----
+          // ---- OIL section ----
           Column {
             width: parent.width
             spacing: Style.space(4)
@@ -420,7 +418,7 @@ Panel {
             PanelSeparator { foreground: root.fgColor }
 
             PanelSectionHeader {
-              text: "CRUDE OIL & FX"
+              text: "OIL"
               leftPadding: Style.space(16)
               foreground: root.fgColor
               fontFamily: root.monoFont

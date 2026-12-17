@@ -69,15 +69,22 @@ function normalizeMetric(raw, decimals) {
   }
 }
 
-function makeRow(name, metric, unit) {
-  return {
+function makeRow(name, metric, unit, extra) {
+  var row = {
     name: clean(name, 32),
     priceText: metric ? clean(metric.priceText, 16) : "--",
     unit: clean(unit, 16),
     changeText: metric ? clean(metric.changeText, 12) : "",
     direction: metric ? metric.direction : 0,
-    source: metric ? clean(metric.source, 24) : ""
+    source: metric ? clean(metric.source, 24) : "",
+    isCldRmb: false
   }
+  if (extra) {
+    for (var k in extra) {
+      if (Object.prototype.hasOwnProperty.call(extra, k)) row[k] = extra[k]
+    }
+  }
+  return row
 }
 
 function buildRows(state) {
@@ -88,26 +95,26 @@ function buildRows(state) {
       cldRmb = {
         price: rmbVal,
         priceText: Math.round(rmbVal).toString(),
-        changePct: state.cld.changePct,
-        changeText: state.cld.changeText,
-        direction: state.cld.direction,
+        changePct: null,
+        changeText: "",
+        direction: 0,
         source: "calc",
         asOf: state.cld.asOf
       }
     }
   }
   state.cldRmb = cldRmb
+  var cnyLabel = "USD/CNY " + (state.cny ? state.cny.priceText : "--")
   state.gasRows = [
     makeRow("LNG JKM", state.jkm, "USD/MMBtu"),
     makeRow("CLD 中国到岸", state.cld, "USD/MMBtu"),
-    makeRow("CLD 中国到岸", cldRmb, "元/吨"),
+    makeRow(cnyLabel, cldRmb, "元/吨", { isCldRmb: true }),
     makeRow("Henry Hub", state.henry, "USD/MMBtu"),
     makeRow("Dutch TTF", state.ttf, "EUR/MWh")
   ]
   state.oilRows = [
     makeRow("WTI Crude", state.wti, "USD/Bbl"),
-    makeRow("Brent Crude", state.brent, "USD/Bbl"),
-    makeRow("USD / CNY", state.cny, "")
+    makeRow("Brent Crude", state.brent, "USD/Bbl")
   ]
   return state
 }
