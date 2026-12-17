@@ -1,7 +1,7 @@
 // Pure data parsing, sanitization, and formatting layer for Energy Watcher.
 // Loads identically in Quickshell (`import "Model.js" as Model`) and Node.js.
 
-var CLD_TON_FACTOR = 51.5
+var DEFAULT_CLD_FACTOR = 51.5
 
 function clean(value, max) {
   var s = String(value === undefined || value === null ? "" : value)
@@ -12,6 +12,12 @@ function clean(value, max) {
 
 function isFiniteNum(v) {
   return typeof v === "number" && isFinite(v)
+}
+
+function resolveCldFactor(rawFactor) {
+  var n = Number(rawFactor)
+  if (!isFiniteNum(n) || n <= 0 || n > 200) return DEFAULT_CLD_FACTOR
+  return n
 }
 
 function formatNumber(val, decimals) {
@@ -30,6 +36,7 @@ function emptyState() {
     ok: false,
     updatedAt: "",
     cldDate: "",
+    cldFactor: DEFAULT_CLD_FACTOR,
     jkm: null,
     cld: null,
     cldRmb: null,
@@ -62,7 +69,50 @@ function normalizeMetric(raw, decimals) {
   }
 }
 
-function parseSnapshot(rawText) {
+function makeRow(name, metric, unit) {
+  return {
+    name: clean(name, 32),
+    priceText: metric ? clean(metric.priceText, 16) : "--",
+    unit: clean(unit, 16),
+    changeText: metric ? clean(metric.changeText, 12) : "",
+    direction: metric ? metric.direction : 0,
+    source: metric ? clean(metric.source, 24) : ""
+  }
+}
+
+function buildRows(state) {
+  var cldRmb = null
+  if (state.cld && state.cny) {
+    var rmbVal = state.cld.price * state.cny.price * state.cldFactor
+    if (isFiniteNum(rmbVal) && rmbVal > 0) {
+      cldRmb = {
+        price: rmbVal,
+        priceText: Math.round(rmbVal).toString(),
+        changePct: state.cld.changePct,
+        changeText: state.cld.changeText,
+        direction: state.cld.direction,
+        source: "calc",
+        asOf: state.cld.asOf
+      }
+    }
+  }
+  state.cldRmb = cldRmb
+  state.gasRows = [
+    makeRow("LNG JKM", state.jkm, "USD/MMBtu"),
+    makeRow("CLD 中国到岸 (USD)", state.cld, "USD/MMBtu"),
+    makeRow("CLD 中国到岸 (RMB)", cldRmb, "元/吨"),
+    makeRow("Henry Hub", state.henry, "USD/MMBtu"),
+    makeRow("Dutch TTF", state.ttf, "EUR/MWh")
+  ]
+  state.oilRows = [
+    makeRow("WTI Crude", state.wti, "USD/Bbl"),
+    makeRow("Brent Crude", state.brent, "USD/Bbl"),
+    makeRow("USD / CNY", state.cny, "")
+  ]
+  return state
+}
+
+function parseSnapshot(rawText, rawCldFactor) {
   var data
   try {
     data = JSON.parse(String(rawText || ""))
@@ -82,87 +132,78 @@ function parseSnapshot(rawText) {
   // Require at least one valid quote to overwrite last-good state.
   if (!jkm && !cld && !henry && !ttf && !wti && !brent) return null
 
-  var cldRmb = null
-  if (cld && cny) {
-    var rmbVal = cld.price * cny.price * CLD_TON_FACTOR
-    if (isFiniteNum(rmbVal) && rmbVal > 0) {
-      cldRmb = {
-        price: rmbVal,
-        priceText: Math.round(rmbVal).toString(),
-        changePct: cld.changePct,
-        changeText: cld.changeText,
-        direction: cld.direction,
-        source: "calc",
-        asOf: cld.asOf
-      }
-    }
-  }
-
   var sourceMap = {}
   var all = [jkm, cld, henry, ttf, wti, brent, cny]
   for (var i = 0; i < all.length; i++) {
     if (all[i] && all[i].source) sourceMap[all[i].source] = true
   }
-  var sources = Object.keys(sourceMap)
 
-  var gasRows = [
-    makeRow("LNG JKM", jkm, "USD/MMBtu"),
-    makeRow("CLD 中国到岸 (USD)", cld, "USD/MMBtu"),
-    makeRow("CLD 中国到岸 (RMB)", cldRmb, "元/吨"),
-    makeRow("Henry Hub", henry, "USD/MMBtu"),
-    makeRow("Dutch TTF", ttf, "EUR/MWh")
-  ]
-
-  var oilRows = [
-    makeRow("WTI Crude", wti, "USD/Bbl"),
-    makeRow("Brent Crude", brent, "USD/Bbl"),
-    makeRow("USD / CNY", cny, "")
-  ]
-
-  return {
+  var state = {
     ok: true,
     updatedAt: clean(data.updated_at || "", 24),
     cldDate: cld ? cld.asOf : "",
+    cldFactor: resolveCldFactor(rawCldFactor),
     jkm: jkm,
     cld: cld,
-    cldRmb: cldRmb,
+    cldRmb: null,
     henry: henry,
     ttf: ttf,
     wti: wti,
     brent: brent,
     cny: cny,
-    sources: sources,
-    gasRows: gasRows,
-    oilRows: oilRows
+    sources: Object.keys(sourceMap),
+    gasRows: [],
+    oilRows: []
   }
+  return buildRows(state)
 }
 
-function makeRow(name, metric, unit) {
-  return {
-    name: clean(name, 32),
-    priceText: metric ? clean(metric.priceText, 16) : "--",
-    unit: clean(unit, 16),
-    changeText: metric ? clean(metric.changeText, 12) : "",
-    direction: metric ? metric.direction : 0,
-    source: metric ? clean(metric.source, 24) : ""
+function withCldFactor(state, rawCldFactor) {
+  if (!state || !state.ok) return state
+  var nextFactor = resolveCldFactor(rawCldFactor)
+  if (state.cldFactor === nextFactor) return state
+  var copy = {
+    ok: state.ok,
+    updatedAt: state.updatedAt,
+    cldDate: state.cldDate,
+    cldFactor: nextFactor,
+    jkm: state.jkm,
+    cld: state.cld,
+    cldRmb: null,
+    henry: state.henry,
+    ttf: state.ttf,
+    wti: state.wti,
+    brent: state.brent,
+    cny: state.cny,
+    sources: state.sources,
+    gasRows: [],
+    oilRows: []
   }
+  return buildRows(copy)
 }
 
 function pillText(state, compact, vertical, loading) {
   if (vertical) {
-    if (!state || !state.ok || !state.jkm) return loading ? "…" : "LNG"
-    return clean(state.jkm.price.toFixed(1), 8)
+    if (!state || !state.ok) return loading ? "…" : "LNG"
+    if (state.jkm) return clean(state.jkm.price.toFixed(1), 8)
+    if (state.brent) return clean(state.brent.price.toFixed(0), 8)
+    return "LNG"
   }
   if (!state || !state.ok) {
-    return loading ? "LNG: …" : "LNG: --"
+    return loading ? "JKM · Brent …" : "JKM -- · Brent --"
   }
-  var mainVal = state.jkm ? state.jkm.priceText : (state.cld ? state.cld.priceText : "--")
-  var prefix = state.jkm ? "LNG" : (state.cld ? "CLD" : "LNG")
+  var parts = []
   if (compact) {
-    var shortVal = state.jkm ? state.jkm.price.toFixed(2) : (state.cld ? state.cld.price.toFixed(2) : "--")
-    return clean(prefix + " " + shortVal, 24)
+    if (state.jkm) parts.push("J " + state.jkm.price.toFixed(1))
+    else if (state.cld) parts.push("C " + state.cld.price.toFixed(1))
+    if (state.brent) parts.push("B " + state.brent.price.toFixed(1))
+  } else {
+    if (state.jkm) parts.push("JKM " + state.jkm.price.toFixed(2))
+    else if (state.cld) parts.push("CLD " + state.cld.price.toFixed(2))
+    if (state.brent) parts.push("Brent " + state.brent.price.toFixed(2))
   }
-  return clean(prefix + ": " + mainVal + " USD/MMBtu", 32)
+  if (parts.length === 0) return "JKM -- · Brent --"
+  return clean(parts.join(" · "), 36)
 }
 
 function tooltipText(state, loading) {
@@ -171,19 +212,21 @@ function tooltipText(state, loading) {
   }
   var lines = []
   if (state.jkm) lines.push("JKM: " + state.jkm.priceText + " USD/MMBtu")
-  if (state.cld) lines.push("CLD: " + state.cld.priceText + " USD/MMBtu")
-  if (state.cldRmb) lines.push("CLD RMB: " + state.cldRmb.priceText + " 元/吨")
   if (state.brent) lines.push("Brent: " + state.brent.priceText + " USD/Bbl")
+  if (state.cld) lines.push("CLD: " + state.cld.priceText + " USD/MMBtu")
+  if (state.cldRmb) lines.push("CLD RMB (×" + state.cldFactor + "): " + state.cldRmb.priceText + " 元/吨")
   if (state.updatedAt) lines.push("Updated: " + state.updatedAt)
   return clean(lines.join("\n"), 240)
 }
 
 if (typeof module !== "undefined") {
   module.exports = {
-    CLD_TON_FACTOR: CLD_TON_FACTOR,
+    DEFAULT_CLD_FACTOR: DEFAULT_CLD_FACTOR,
     clean: clean,
+    resolveCldFactor: resolveCldFactor,
     emptyState: emptyState,
     parseSnapshot: parseSnapshot,
+    withCldFactor: withCldFactor,
     pillText: pillText,
     tooltipText: tooltipText
   }

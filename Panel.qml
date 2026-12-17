@@ -29,12 +29,23 @@ Panel {
     if (!isFinite(v) || v < 1) return 15
     return Math.min(120, Math.round(v))
   }
+  readonly property real cldFactor: Model.resolveCldFactor(
+    root.settings && root.settings.cldConversionFactor !== undefined
+      ? root.settings.cldConversionFactor
+      : Model.DEFAULT_CLD_FACTOR
+  )
   readonly property bool compactBar: root.settings && root.settings.compactBar === true
 
   // Data state (last-good values remain visible if a refresh fails)
   property var marketState: Model.emptyState()
   property bool loading: false
   property string lastError: ""
+
+  onCldFactorChanged: {
+    if (root.marketState && root.marketState.ok) {
+      root.marketState = Model.withCldFactor(root.marketState, root.cldFactor)
+    }
+  }
 
   readonly property string scriptPath: {
     var url = Qt.resolvedUrl("fetch_energy.py").toString()
@@ -97,7 +108,7 @@ Panel {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var parsed = Model.parseSnapshot(text)
+        var parsed = Model.parseSnapshot(text, root.cldFactor)
         if (parsed && parsed.ok) {
           root.marketState = parsed
           root.lastError = ""
@@ -368,9 +379,8 @@ Panel {
                 var parts = []
                 if (root.marketState.updatedAt !== "") parts.push("Updated " + root.marketState.updatedAt)
                 if (root.marketState.cldDate !== "") parts.push("CLD " + root.marketState.cldDate)
-                if (root.marketState.sources && root.marketState.sources.length > 0)
-                  parts.push(root.marketState.sources.join(" + "))
-                return parts.length > 0 ? parts.join(" · ") : "Click ↻ to refresh"
+                parts.push("×" + root.cldFactor)
+                return parts.join(" · ")
               }
               textFormat: Text.PlainText
               elide: Text.ElideRight
