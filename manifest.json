@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.oliverzhangbuild.energy-watcher",
   "name": "Energy Watcher",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "author": "OliverZhangBuild",
   "license": "MIT",
   "description": "Live LNG (JKM, SHPGX CLD in USD and RMB), natural gas (Henry Hub, Dutch TTF), crude oil (WTI, Brent), and USD/CNY watcher for the Omarchy bar with rotating JKM / Brent ticker and click-to-open market panel.",

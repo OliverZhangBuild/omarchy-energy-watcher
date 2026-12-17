@@ -159,7 +159,7 @@ Panel {
           root.marketState = parsed
           root.lastError = ""
         } else {
-          root.lastError = "Refresh failed; showing last good quotes"
+          root.lastError = "Retry"
         }
         root.loading = false
       }
@@ -167,7 +167,7 @@ Panel {
     onExited: function(exitCode) {
       if (exitCode !== 0 && root.loading) {
         root.loading = false
-        root.lastError = "Fetcher exited with code " + exitCode
+        root.lastError = "Retry"
       }
     }
   }
@@ -236,7 +236,7 @@ Panel {
           width: parent.width
           spacing: Style.space(10)
 
-          // ---- Header row ----
+          // ---- Header row: Title | Click-to-refresh Date/Time | Inline CLD Factor ----
           Item {
             width: parent.width
             height: Style.space(28)
@@ -244,7 +244,10 @@ Panel {
             Text {
               anchors.left: parent.left
               anchors.leftMargin: Style.space(16)
+              anchors.right: headerControls.left
+              anchors.rightMargin: Style.space(8)
               anchors.verticalCenter: parent.verticalCenter
+              elide: Text.ElideRight
               text: "ENERGY MARKETS"
               textFormat: Text.PlainText
               color: root.fgColor
@@ -254,32 +257,100 @@ Panel {
               font.letterSpacing: 1
             }
 
-            Rectangle {
-              id: refreshBtn
+            Row {
+              id: headerControls
               anchors.right: parent.right
-              anchors.rightMargin: Style.space(14)
+              anchors.rightMargin: Style.space(16)
               anchors.verticalCenter: parent.verticalCenter
-              width: Style.space(26)
-              height: Style.space(26)
-              radius: Style.space(6)
-              color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+              spacing: Style.space(8)
 
-              Text {
-                anchors.centerIn: parent
-                text: root.loading ? "…" : "↻"
-                textFormat: Text.PlainText
-                color: root.fgColor
-                font.family: root.monoFont
-                font.pixelSize: Style.font.body
-                font.bold: true
+              // Clickable timestamp acts as the manual refresh button
+              Rectangle {
+                id: refreshDateBtn
+                anchors.verticalCenter: parent.verticalCenter
+                width: refreshDateLabel.implicitWidth + Style.space(10)
+                height: Style.space(22)
+                radius: Style.space(4)
+                color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                Text {
+                  id: refreshDateLabel
+                  anchors.centerIn: parent
+                  text: {
+                    if (root.loading) return "Refreshing…"
+                    if (root.lastError !== "") return root.lastError
+                    return root.marketState.updatedAt !== "" ? root.marketState.updatedAt : "Refresh"
+                  }
+                  textFormat: Text.PlainText
+                  color: root.lastError !== ""
+                    ? "#f87171"
+                    : (refreshMouse.containsMouse ? root.fgColor : root.mutedColor)
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                MouseArea {
+                  id: refreshMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.refresh()
+                }
               }
 
-              MouseArea {
-                id: refreshMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.refresh()
+              // Inline editable CLD conversion factor
+              Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(4)
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: "×"
+                  textFormat: Text.PlainText
+                  color: root.mutedColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                Rectangle {
+                  width: Style.space(52)
+                  height: Style.space(22)
+                  radius: Style.space(4)
+                  color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
+                  border.width: 1
+                  border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
+
+                  TextInput {
+                    id: factorInput
+                    anchors.fill: parent
+                    anchors.leftMargin: Style.space(4)
+                    anchors.rightMargin: Style.space(4)
+                    verticalAlignment: TextInput.AlignVCenter
+                    horizontalAlignment: TextInput.AlignHCenter
+                    text: String(root.cldFactor)
+                    color: root.fgColor
+                    selectionColor: Qt.rgba(1, 1, 1, 0.28)
+                    selectedTextColor: root.fgColor
+                    font.family: root.monoFont
+                    font.pixelSize: Style.font.bodySmall
+                    maximumLength: 8
+                    selectByMouse: true
+                    clip: true
+
+                    onAccepted: {
+                      root.applyInlineFactor(text)
+                      keyCatcher.forceActiveFocus()
+                    }
+                    onEditingFinished: {
+                      root.applyInlineFactor(text)
+                    }
+                    Keys.onEscapePressed: function(event) {
+                      text = String(root.cldFactor)
+                      keyCatcher.forceActiveFocus()
+                      event.accepted = true
+                    }
+                  }
+                }
               }
             }
           }
@@ -427,97 +498,6 @@ Panel {
                   color: root.mutedColor
                   font.family: root.monoFont
                   font.pixelSize: Style.font.body
-                }
-              }
-            }
-          }
-
-          // ---- Footer status + inline editable CLD conversion factor ----
-          Column {
-            width: parent.width
-            spacing: Style.space(4)
-
-            PanelSeparator { foreground: root.fgColor }
-
-            Item {
-              width: parent.width
-              height: Style.space(24)
-
-              Text {
-                anchors.left: parent.left
-                anchors.leftMargin: Style.space(16)
-                anchors.right: factorRow.left
-                anchors.rightMargin: Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                text: {
-                  if (root.lastError !== "") return root.lastError
-                  if (root.loading && !root.marketState.ok) return "Fetching live energy prices..."
-                  var parts = []
-                  if (root.marketState.updatedAt !== "") parts.push("Updated " + root.marketState.updatedAt)
-                  if (root.marketState.cldDate !== "") parts.push("CLD " + root.marketState.cldDate)
-                  return parts.length > 0 ? parts.join(" · ") : "Click ↻ to refresh"
-                }
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: root.mutedColor
-                font.family: root.monoFont
-                font.pixelSize: Style.font.bodySmall
-              }
-
-              Row {
-                id: factorRow
-                anchors.right: parent.right
-                anchors.rightMargin: Style.space(16)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(4)
-
-                Text {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: "×"
-                  textFormat: Text.PlainText
-                  color: root.mutedColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.bodySmall
-                }
-
-                Rectangle {
-                  width: Style.space(52)
-                  height: Style.space(22)
-                  radius: Style.space(4)
-                  color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
-                  border.width: 1
-                  border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
-
-                  TextInput {
-                    id: factorInput
-                    anchors.fill: parent
-                    anchors.leftMargin: Style.space(4)
-                    anchors.rightMargin: Style.space(4)
-                    verticalAlignment: TextInput.AlignVCenter
-                    horizontalAlignment: TextInput.AlignHCenter
-                    text: String(root.cldFactor)
-                    color: root.fgColor
-                    selectionColor: Qt.rgba(1, 1, 1, 0.28)
-                    selectedTextColor: root.fgColor
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.bodySmall
-                    maximumLength: 8
-                    selectByMouse: true
-                    clip: true
-
-                    onAccepted: {
-                      root.applyInlineFactor(text)
-                      keyCatcher.forceActiveFocus()
-                    }
-                    onEditingFinished: {
-                      root.applyInlineFactor(text)
-                    }
-                    Keys.onEscapePressed: function(event) {
-                      text = String(root.cldFactor)
-                      keyCatcher.forceActiveFocus()
-                      event.accepted = true
-                    }
-                  }
                 }
               }
             }

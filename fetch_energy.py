@@ -304,7 +304,7 @@ def fetch_usdcny_fallback():
 
 def main():
     result = {
-        "updated_at": datetime.now().strftime("%H:%M"),
+        "updated_at": datetime.now().strftime("%m-%d %H:%M"),
         "jkm": None,
         "cld": None,
         "henry": None,
