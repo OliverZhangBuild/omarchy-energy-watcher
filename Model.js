@@ -44,6 +44,7 @@ function emptyState() {
     ttf: null,
     wti: null,
     brent: null,
+    spread: null,
     cny: null,
     sources: [],
     gasRows: [],
@@ -87,6 +88,30 @@ function makeRow(name, metric, unit, extra) {
   return row
 }
 
+function buildSpreadMetric(brent, wti) {
+  if (!brent || !wti) return null
+  var diff = brent.price - wti.price
+  if (!isFiniteNum(diff)) return null
+  var changePct = null
+  if (isFiniteNum(brent.changePct) && isFiniteNum(wti.changePct)) {
+    var prevBrent = brent.price / (1 + brent.changePct / 100.0)
+    var prevWti = wti.price / (1 + wti.changePct / 100.0)
+    var prevDiff = prevBrent - prevWti
+    if (isFiniteNum(prevDiff) && Math.abs(prevDiff) >= 0.05) {
+      changePct = ((diff - prevDiff) / Math.abs(prevDiff)) * 100.0
+    }
+  }
+  return {
+    price: diff,
+    priceText: formatNumber(diff, 2),
+    changePct: isFiniteNum(changePct) ? changePct : null,
+    changeText: isFiniteNum(changePct) ? formatChange(changePct) : "",
+    direction: isFiniteNum(changePct) ? (changePct > 0.005 ? 1 : (changePct < -0.005 ? -1 : 0)) : 0,
+    source: "calc",
+    asOf: ""
+  }
+}
+
 function buildRows(state) {
   var cldRmb = null
   if (state.cld && state.cny) {
@@ -104,17 +129,20 @@ function buildRows(state) {
     }
   }
   state.cldRmb = cldRmb
-  var cnyLabel = "Xe " + (state.cny ? state.cny.priceText : "--")
+  state.spread = buildSpreadMetric(state.brent, state.wti)
+
+  var cnyLabel = "Xe = " + (state.cny ? state.cny.priceText : "--")
   state.gasRows = [
     makeRow("JKM", state.jkm, "USD/MMBtu"),
     makeRow("CLD", state.cld, "USD/MMBtu"),
     makeRow(cnyLabel, cldRmb, "元/吨", { isCldRmb: true }),
-    makeRow("Henry Hub", state.henry, "USD/MMBtu"),
-    makeRow("Dutch TTF", state.ttf, "EUR/MWh")
+    makeRow("HH", state.henry, "USD/MMBtu"),
+    makeRow("TTF", state.ttf, "EUR/MWh")
   ]
   state.oilRows = [
-    makeRow("WTI Crude", state.wti, "USD/Bbl"),
-    makeRow("Brent Crude", state.brent, "USD/Bbl")
+    makeRow("WTI", state.wti, "USD/Bbl"),
+    makeRow("Brent", state.brent, "USD/Bbl"),
+    makeRow("Spread", state.spread, "USD/Bbl")
   ]
   return state
 }
@@ -156,6 +184,7 @@ function parseSnapshot(rawText, rawCldFactor) {
     ttf: ttf,
     wti: wti,
     brent: brent,
+    spread: null,
     cny: cny,
     sources: Object.keys(sourceMap),
     gasRows: [],
@@ -180,6 +209,7 @@ function withCldFactor(state, rawCldFactor) {
     ttf: state.ttf,
     wti: state.wti,
     brent: state.brent,
+    spread: state.spread,
     cny: state.cny,
     sources: state.sources,
     gasRows: [],
@@ -210,6 +240,7 @@ function tooltipText(state, loading) {
   var lines = []
   if (state.jkm) lines.push("JKM: " + state.jkm.priceText + " USD/MMBtu")
   if (state.brent) lines.push("Brent: " + state.brent.priceText + " USD/Bbl")
+  if (state.spread) lines.push("Spread: " + state.spread.priceText + " USD/Bbl")
   if (state.cld) lines.push("CLD: " + state.cld.priceText + " USD/MMBtu")
   if (state.cldRmb) lines.push("CLD (×" + state.cldFactor + "): " + state.cldRmb.priceText + " 元/吨")
   return clean(lines.join("\n"), 240)
