@@ -99,8 +99,8 @@ function buildRows(state) {
   state.cldRmb = cldRmb
   state.gasRows = [
     makeRow("LNG JKM", state.jkm, "USD/MMBtu"),
-    makeRow("CLD 中国到岸 (USD)", state.cld, "USD/MMBtu"),
-    makeRow("CLD 中国到岸 (RMB)", cldRmb, "元/吨"),
+    makeRow("CLD 中国到岸", state.cld, "USD/MMBtu"),
+    makeRow("CLD 中国到岸", cldRmb, "元/吨"),
     makeRow("Henry Hub", state.henry, "USD/MMBtu"),
     makeRow("Dutch TTF", state.ttf, "EUR/MWh")
   ]
@@ -226,7 +226,7 @@ function tooltipText(state, loading) {
   if (state.jkm) lines.push("JKM: " + state.jkm.priceText + " USD/MMBtu")
   if (state.brent) lines.push("Brent: " + state.brent.priceText + " USD/Bbl")
   if (state.cld) lines.push("CLD: " + state.cld.priceText + " USD/MMBtu")
-  if (state.cldRmb) lines.push("CLD RMB (×" + state.cldFactor + "): " + state.cldRmb.priceText + " 元/吨")
+  if (state.cldRmb) lines.push("CLD (×" + state.cldFactor + "): " + state.cldRmb.priceText + " 元/吨")
   if (state.updatedAt) lines.push("Updated: " + state.updatedAt)
   return clean(lines.join("\n"), 240)
 }
