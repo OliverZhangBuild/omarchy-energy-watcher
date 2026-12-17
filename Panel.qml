@@ -109,6 +109,11 @@ Panel {
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
+  // Shared column widths so Name, Delta %, and Price+Unit align vertically across every row.
+  readonly property real priceColWidth: Style.space(152)
+  readonly property real deltaColWidth: Style.space(66)
+  readonly property real colGap: Style.space(10)
+
   function open() {
     openedFromHotkey = false
     root.controller.show()
@@ -209,7 +214,7 @@ Panel {
     open: root.opened
     centerOnBar: true
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.space(400))
     contentHeight: panel.fittedContentHeight(contentColumn.implicitHeight)
 
     PanelKeyCatcher {
@@ -302,45 +307,52 @@ Panel {
                 height: Style.space(24)
 
                 Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: Style.space(16)
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: modelData.name
-                  textFormat: Text.PlainText
-                  width: Math.min(implicitWidth, parent.width * 0.44)
-                  elide: Text.ElideRight
-                  color: root.mutedColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.body
-                }
-
-                Row {
+                  id: gasPriceText
                   anchors.right: parent.right
                   anchors.rightMargin: Style.space(16)
                   anchors.verticalCenter: parent.verticalCenter
-                  spacing: Style.space(8)
+                  width: root.priceColWidth
+                  horizontalAlignment: Text.AlignRight
+                  elide: Text.ElideRight
+                  text: modelData.unit !== ""
+                    ? (modelData.priceText + " " + modelData.unit)
+                    : modelData.priceText
+                  textFormat: Text.PlainText
+                  color: root.fgColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
 
-                  Text {
-                    visible: modelData.changeText !== ""
-                    text: modelData.changeText
-                    textFormat: Text.PlainText
-                    color: modelData.direction > 0
-                      ? "#4ade80"
-                      : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.bodySmall
-                  }
+                Text {
+                  id: gasDeltaText
+                  anchors.right: gasPriceText.left
+                  anchors.rightMargin: root.colGap
+                  anchors.baseline: gasPriceText.baseline
+                  width: root.deltaColWidth
+                  horizontalAlignment: Text.AlignRight
+                  visible: modelData.changeText !== ""
+                  text: modelData.changeText
+                  textFormat: Text.PlainText
+                  color: modelData.direction > 0
+                    ? "#4ade80"
+                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.bodySmall
+                }
 
-                  Text {
-                    text: modelData.unit !== ""
-                      ? (modelData.priceText + " " + modelData.unit)
-                      : modelData.priceText
-                    textFormat: Text.PlainText
-                    color: root.fgColor
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.body
-                    font.bold: true
-                  }
+                Text {
+                  anchors.left: parent.left
+                  anchors.leftMargin: Style.space(16)
+                  anchors.right: gasDeltaText.left
+                  anchors.rightMargin: root.colGap
+                  anchors.baseline: gasPriceText.baseline
+                  elide: Text.ElideRight
+                  text: modelData.name
+                  textFormat: Text.PlainText
+                  color: root.mutedColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
                 }
               }
             }
@@ -369,45 +381,52 @@ Panel {
                 height: Style.space(24)
 
                 Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: Style.space(16)
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: modelData.name
-                  textFormat: Text.PlainText
-                  width: Math.min(implicitWidth, parent.width * 0.44)
-                  elide: Text.ElideRight
-                  color: root.mutedColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.body
-                }
-
-                Row {
+                  id: oilPriceText
                   anchors.right: parent.right
                   anchors.rightMargin: Style.space(16)
                   anchors.verticalCenter: parent.verticalCenter
-                  spacing: Style.space(8)
+                  width: root.priceColWidth
+                  horizontalAlignment: Text.AlignRight
+                  elide: Text.ElideRight
+                  text: modelData.unit !== ""
+                    ? (modelData.priceText + " " + modelData.unit)
+                    : modelData.priceText
+                  textFormat: Text.PlainText
+                  color: root.fgColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
 
-                  Text {
-                    visible: modelData.changeText !== ""
-                    text: modelData.changeText
-                    textFormat: Text.PlainText
-                    color: modelData.direction > 0
-                      ? "#4ade80"
-                      : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.bodySmall
-                  }
+                Text {
+                  id: oilDeltaText
+                  anchors.right: oilPriceText.left
+                  anchors.rightMargin: root.colGap
+                  anchors.baseline: oilPriceText.baseline
+                  width: root.deltaColWidth
+                  horizontalAlignment: Text.AlignRight
+                  visible: modelData.changeText !== ""
+                  text: modelData.changeText
+                  textFormat: Text.PlainText
+                  color: modelData.direction > 0
+                    ? "#4ade80"
+                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.bodySmall
+                }
 
-                  Text {
-                    text: modelData.unit !== ""
-                      ? (modelData.priceText + " " + modelData.unit)
-                      : modelData.priceText
-                    textFormat: Text.PlainText
-                    color: root.fgColor
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.body
-                    font.bold: true
-                  }
+                Text {
+                  anchors.left: parent.left
+                  anchors.leftMargin: Style.space(16)
+                  anchors.right: oilDeltaText.left
+                  anchors.rightMargin: root.colGap
+                  anchors.baseline: oilPriceText.baseline
+                  elide: Text.ElideRight
+                  text: modelData.name
+                  textFormat: Text.PlainText
+                  color: root.mutedColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
                 }
               }
             }
