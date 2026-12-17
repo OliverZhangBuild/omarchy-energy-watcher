@@ -129,7 +129,6 @@ function parseSnapshot(rawText, rawCldFactor) {
   var brent = normalizeMetric(data.brent, 2)
   var cny = normalizeMetric(data.cny, 4)
 
-  // Require at least one valid quote to overwrite last-good state.
   if (!jkm && !cld && !henry && !ttf && !wti && !brent) return null
 
   var sourceMap = {}
@@ -182,28 +181,41 @@ function withCldFactor(state, rawCldFactor) {
   return buildRows(copy)
 }
 
-function pillText(state, compact, vertical, loading) {
-  if (vertical) {
-    if (!state || !state.ok) return loading ? "…" : "LNG"
-    if (state.jkm) return clean(state.jkm.price.toFixed(1), 8)
-    if (state.brent) return clean(state.brent.price.toFixed(0), 8)
-    return "LNG"
-  }
+function pillText(state, compact, vertical, loading, tickerIndex) {
   if (!state || !state.ok) {
-    return loading ? "JKM · Brent …" : "JKM -- · Brent --"
+    if (vertical) return loading ? "…" : "LNG"
+    return loading ? "JKM …" : "JKM --"
   }
-  var parts = []
-  if (compact) {
-    if (state.jkm) parts.push("J " + state.jkm.price.toFixed(1))
-    else if (state.cld) parts.push("C " + state.cld.price.toFixed(1))
-    if (state.brent) parts.push("B " + state.brent.price.toFixed(1))
-  } else {
-    if (state.jkm) parts.push("JKM " + state.jkm.price.toFixed(2))
-    else if (state.cld) parts.push("CLD " + state.cld.price.toFixed(2))
-    if (state.brent) parts.push("Brent " + state.brent.price.toFixed(2))
+
+  var items = []
+  if (state.jkm) {
+    items.push({
+      normal: "JKM " + state.jkm.price.toFixed(2),
+      compact: "J " + state.jkm.price.toFixed(1),
+      vertical: state.jkm.price.toFixed(1)
+    })
+  } else if (state.cld) {
+    items.push({
+      normal: "CLD " + state.cld.price.toFixed(2),
+      compact: "C " + state.cld.price.toFixed(1),
+      vertical: state.cld.price.toFixed(1)
+    })
   }
-  if (parts.length === 0) return "JKM -- · Brent --"
-  return clean(parts.join(" · "), 36)
+
+  if (state.brent) {
+    items.push({
+      normal: "Brent " + state.brent.price.toFixed(2),
+      compact: "B " + state.brent.price.toFixed(1),
+      vertical: state.brent.price.toFixed(1)
+    })
+  }
+
+  if (items.length === 0) return vertical ? "LNG" : "JKM --"
+
+  var idx = Math.abs(Math.floor(Number(tickerIndex) || 0)) % items.length
+  var active = items[idx]
+  if (vertical) return clean(active.vertical, 8)
+  return clean(compact ? active.compact : active.normal, 24)
 }
 
 function tooltipText(state, loading) {

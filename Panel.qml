@@ -29,6 +29,13 @@ Panel {
     if (!isFinite(v) || v < 1) return 15
     return Math.min(120, Math.round(v))
   }
+  readonly property int rotateSeconds: {
+    var v = root.settings && root.settings.rotateIntervalSec !== undefined
+      ? Number(root.settings.rotateIntervalSec)
+      : 5
+    if (!isFinite(v) || v < 2) return 5
+    return Math.min(60, Math.round(v))
+  }
   readonly property real cldFactor: Model.resolveCldFactor(
     root.settings && root.settings.cldConversionFactor !== undefined
       ? root.settings.cldConversionFactor
@@ -38,6 +45,7 @@ Panel {
 
   // Data state (last-good values remain visible if a refresh fails)
   property var marketState: Model.emptyState()
+  property int tickerIndex: 0
   property bool loading: false
   property string lastError: ""
 
@@ -59,7 +67,8 @@ Panel {
     root.marketState,
     root.compactBar,
     root.verticalBar,
-    root.loading
+    root.loading,
+    root.tickerIndex
   )
 
   readonly property string tooltip: Model.tooltipText(root.marketState, root.loading)
@@ -132,6 +141,13 @@ Panel {
     repeat: true
     triggeredOnStart: true
     onTriggered: root.refresh()
+  }
+
+  Timer {
+    interval: root.rotateSeconds * 1000
+    running: root.marketState.ok
+    repeat: true
+    onTriggered: root.tickerIndex = (root.tickerIndex + 1) % 2
   }
 
   IpcHandler {
