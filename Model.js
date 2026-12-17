@@ -104,7 +104,7 @@ function buildRows(state) {
     }
   }
   state.cldRmb = cldRmb
-  var cnyLabel = "USD/CNY " + (state.cny ? state.cny.priceText : "--")
+  var cnyLabel = "Xe " + (state.cny ? state.cny.priceText : "--")
   state.gasRows = [
     makeRow("JKM", state.jkm, "USD/MMBtu"),
     makeRow("CLD", state.cld, "USD/MMBtu"),
