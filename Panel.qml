@@ -29,13 +29,6 @@ Panel {
     if (!isFinite(v) || v < 1) return 15
     return Math.min(120, Math.round(v))
   }
-  readonly property int rotateSeconds: {
-    var v = root.settings && root.settings.rotateIntervalSec !== undefined
-      ? Number(root.settings.rotateIntervalSec)
-      : 5
-    if (!isFinite(v) || v < 2) return 5
-    return Math.min(60, Math.round(v))
-  }
   readonly property real settingsCldFactor: Model.resolveCldFactor(
     root.settings && root.settings.cldConversionFactor !== undefined
       ? root.settings.cldConversionFactor
@@ -48,7 +41,6 @@ Panel {
 
   // Data state (last-good values remain visible if a refresh fails)
   property var marketState: Model.emptyState()
-  property int tickerIndex: 0
   property bool loading: false
   property string lastError: ""
 
@@ -98,9 +90,7 @@ Panel {
   readonly property string label: Model.pillText(
     root.marketState,
     root.compactBar,
-    root.verticalBar,
-    root.loading,
-    root.tickerIndex
+    root.verticalBar
   )
 
   readonly property string tooltip: Model.tooltipText(root.marketState, root.loading)
@@ -184,13 +174,6 @@ Panel {
     onTriggered: root.refresh()
   }
 
-  Timer {
-    interval: root.rotateSeconds * 1000
-    running: root.marketState.ok
-    repeat: true
-    onTriggered: root.tickerIndex = (root.tickerIndex + 1) % 2
-  }
-
   IpcHandler {
     target: root.ipcTarget
 
@@ -236,7 +219,7 @@ Panel {
           width: parent.width
           spacing: Style.space(10)
 
-          // ---- Header row: Title | Click-to-refresh Date/Time | Inline CLD Factor ----
+          // ---- Header row: Title | Click-to-refresh Status | Inline CLD Factor ----
           Item {
             width: parent.width
             height: Style.space(28)
@@ -264,22 +247,22 @@ Panel {
               anchors.verticalCenter: parent.verticalCenter
               spacing: Style.space(8)
 
-              // Clickable timestamp acts as the manual refresh button
+              // Clickable status label acts as the manual refresh button
               Rectangle {
-                id: refreshDateBtn
+                id: refreshStatusBtn
                 anchors.verticalCenter: parent.verticalCenter
-                width: refreshDateLabel.implicitWidth + Style.space(10)
+                width: refreshStatusLabel.implicitWidth + Style.space(10)
                 height: Style.space(22)
                 radius: Style.space(4)
                 color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
 
                 Text {
-                  id: refreshDateLabel
+                  id: refreshStatusLabel
                   anchors.centerIn: parent
                   text: {
-                    if (root.loading) return "Refreshing…"
+                    if (root.loading) return "Updating..."
                     if (root.lastError !== "") return root.lastError
-                    return root.marketState.updatedAt !== "" ? root.marketState.updatedAt : "Refresh"
+                    return root.marketState.ok ? "Updated" : "Update"
                   }
                   textFormat: Text.PlainText
                   color: root.lastError !== ""

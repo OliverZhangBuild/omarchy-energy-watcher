@@ -181,53 +181,30 @@ function withCldFactor(state, rawCldFactor) {
   return buildRows(copy)
 }
 
-function pillText(state, compact, vertical, loading, tickerIndex) {
-  if (!state || !state.ok) {
-    if (vertical) return loading ? "…" : "LNG"
-    return loading ? "JKM …" : "JKM --"
+// Fixed-width JKM bar label so the bar slot never jitters.
+function pillText(state, compact, vertical) {
+  var metric = state && state.ok ? (state.jkm || state.cld) : null
+  if (vertical) {
+    return metric ? clean(metric.price.toFixed(1), 8) : "JKM"
   }
-
-  var items = []
-  if (state.jkm) {
-    items.push({
-      normal: "JKM " + state.jkm.price.toFixed(2),
-      compact: "J " + state.jkm.price.toFixed(1),
-      vertical: state.jkm.price.toFixed(1)
-    })
-  } else if (state.cld) {
-    items.push({
-      normal: "CLD " + state.cld.price.toFixed(2),
-      compact: "C " + state.cld.price.toFixed(1),
-      vertical: state.cld.price.toFixed(1)
-    })
+  if (!metric) {
+    return compact ? "J --.-" : "JKM --.--"
   }
-
-  if (state.brent) {
-    items.push({
-      normal: "Brent " + state.brent.price.toFixed(2),
-      compact: "B " + state.brent.price.toFixed(1),
-      vertical: state.brent.price.toFixed(1)
-    })
+  if (compact) {
+    return clean("J " + metric.price.toFixed(1), 16)
   }
-
-  if (items.length === 0) return vertical ? "LNG" : "JKM --"
-
-  var idx = Math.abs(Math.floor(Number(tickerIndex) || 0)) % items.length
-  var active = items[idx]
-  if (vertical) return clean(active.vertical, 8)
-  return clean(compact ? active.compact : active.normal, 24)
+  return clean("JKM " + metric.price.toFixed(2), 16)
 }
 
 function tooltipText(state, loading) {
   if (!state || !state.ok) {
-    return loading ? "Energy Watcher: Loading market prices..." : "Energy Watcher: Click to open"
+    return loading ? "Energy Watcher: Updating..." : "Energy Watcher: Click to open"
   }
   var lines = []
   if (state.jkm) lines.push("JKM: " + state.jkm.priceText + " USD/MMBtu")
   if (state.brent) lines.push("Brent: " + state.brent.priceText + " USD/Bbl")
   if (state.cld) lines.push("CLD: " + state.cld.priceText + " USD/MMBtu")
   if (state.cldRmb) lines.push("CLD (×" + state.cldFactor + "): " + state.cldRmb.priceText + " 元/吨")
-  if (state.updatedAt) lines.push("Updated: " + state.updatedAt)
   return clean(lines.join("\n"), 240)
 }
 
