@@ -303,7 +303,7 @@ Panel {
                   anchors.right: parent.right
                   anchors.rightMargin: Style.space(16)
                   anchors.verticalCenter: parent.verticalCenter
-                  width: root.priceColWidth
+                  width: modelData.isCldRmb ? implicitWidth : root.priceColWidth
                   horizontalAlignment: Text.AlignRight
                   elide: Text.ElideRight
                   text: modelData.unit !== ""
@@ -338,7 +338,7 @@ Panel {
                 Row {
                   id: inlineFactorRow
                   anchors.right: gasPriceText.left
-                  anchors.rightMargin: root.colGap
+                  anchors.rightMargin: Style.space(14)
                   anchors.verticalCenter: parent.verticalCenter
                   visible: modelData.isCldRmb === true
                   spacing: Style.space(4)
@@ -396,7 +396,7 @@ Panel {
                 Text {
                   anchors.left: parent.left
                   anchors.leftMargin: Style.space(16)
-                  anchors.right: gasDeltaText.left
+                  anchors.right: modelData.isCldRmb ? inlineFactorRow.left : gasDeltaText.left
                   anchors.rightMargin: root.colGap
                   anchors.baseline: gasPriceText.baseline
                   elide: Text.ElideRight
