@@ -95,9 +95,9 @@ function buildRows(state) {
       cldRmb = {
         price: rmbVal,
         priceText: Math.round(rmbVal).toString(),
-        changePct: null,
-        changeText: "",
-        direction: 0,
+        changePct: state.cny.changePct,
+        changeText: state.cny.changeText,
+        direction: state.cny.direction,
         source: "calc",
         asOf: state.cld.asOf
       }
@@ -106,8 +106,8 @@ function buildRows(state) {
   state.cldRmb = cldRmb
   var cnyLabel = "USD/CNY " + (state.cny ? state.cny.priceText : "--")
   state.gasRows = [
-    makeRow("LNG JKM", state.jkm, "USD/MMBtu"),
-    makeRow("CLD 中国到岸", state.cld, "USD/MMBtu"),
+    makeRow("JKM", state.jkm, "USD/MMBtu"),
+    makeRow("CLD", state.cld, "USD/MMBtu"),
     makeRow(cnyLabel, cldRmb, "元/吨", { isCldRmb: true }),
     makeRow("Henry Hub", state.henry, "USD/MMBtu"),
     makeRow("Dutch TTF", state.ttf, "EUR/MWh")

@@ -99,10 +99,12 @@ Panel {
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  // Shared column widths so Name, Delta % / Factor, and Price+Unit align vertically.
+  // Shared column metrics so Delta % aligns vertically across EVERY row (including USD/CNY).
+  readonly property real sidePad: Style.space(16)
   readonly property real priceColWidth: Style.space(152)
   readonly property real deltaColWidth: Style.space(66)
   readonly property real colGap: Style.space(10)
+  readonly property real deltaRightInset: sidePad + priceColWidth + colGap
 
   function open() {
     openedFromHotkey = false
@@ -217,7 +219,7 @@ Panel {
         Column {
           id: contentColumn
           width: parent.width
-          spacing: Style.space(10)
+          spacing: Style.space(8)
 
           // ---- Header row: Title | Top-right clickable UPDATED status ----
           Item {
@@ -226,7 +228,7 @@ Panel {
 
             Text {
               anchors.left: parent.left
-              anchors.leftMargin: Style.space(16)
+              anchors.leftMargin: root.sidePad
               anchors.right: refreshStatusBtn.left
               anchors.rightMargin: Style.space(8)
               anchors.verticalCenter: parent.verticalCenter
@@ -243,7 +245,7 @@ Panel {
             Rectangle {
               id: refreshStatusBtn
               anchors.right: parent.right
-              anchors.rightMargin: Style.space(16)
+              anchors.rightMargin: root.sidePad
               anchors.verticalCenter: parent.verticalCenter
               width: refreshStatusLabel.implicitWidth + Style.space(10)
               height: Style.space(22)
@@ -276,19 +278,12 @@ Panel {
             }
           }
 
-          // ---- LNG section ----
+          // ---- Gas rows (no section header) ----
           Column {
             width: parent.width
             spacing: Style.space(4)
 
             PanelSeparator { foreground: root.fgColor }
-
-            PanelSectionHeader {
-              text: "LNG"
-              leftPadding: Style.space(16)
-              foreground: root.fgColor
-              fontFamily: root.monoFont
-            }
 
             Repeater {
               model: root.marketState.gasRows
@@ -301,7 +296,7 @@ Panel {
                 Text {
                   id: gasPriceText
                   anchors.right: parent.right
-                  anchors.rightMargin: Style.space(16)
+                  anchors.rightMargin: root.sidePad
                   anchors.verticalCenter: parent.verticalCenter
                   width: modelData.isCldRmb ? implicitWidth : root.priceColWidth
                   horizontalAlignment: Text.AlignRight
@@ -316,15 +311,61 @@ Panel {
                   font.bold: true
                 }
 
-                // Standard delta % column (for all rows except CLD RMB)
+                // Inline editable factor box (no × symbol) tucked right next to RMB price
+                Rectangle {
+                  id: factorBox
+                  anchors.right: gasPriceText.left
+                  anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: modelData.isCldRmb === true
+                  width: Style.space(46)
+                  height: Style.space(20)
+                  radius: Style.space(4)
+                  color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
+                  border.width: 1
+                  border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
+
+                  TextInput {
+                    id: factorInput
+                    anchors.fill: parent
+                    anchors.leftMargin: Style.space(4)
+                    anchors.rightMargin: Style.space(4)
+                    verticalAlignment: TextInput.AlignVCenter
+                    horizontalAlignment: TextInput.AlignHCenter
+                    text: String(root.cldFactor)
+                    color: root.fgColor
+                    selectionColor: Qt.rgba(1, 1, 1, 0.28)
+                    selectedTextColor: root.fgColor
+                    font.family: root.monoFont
+                    font.pixelSize: Style.font.bodySmall
+                    maximumLength: 8
+                    selectByMouse: true
+                    clip: true
+
+                    onAccepted: {
+                      root.applyInlineFactor(text, factorInput)
+                      keyCatcher.forceActiveFocus()
+                    }
+                    onEditingFinished: {
+                      root.applyInlineFactor(text, factorInput)
+                    }
+                    Keys.onEscapePressed: function(event) {
+                      text = String(root.cldFactor)
+                      keyCatcher.forceActiveFocus()
+                      event.accepted = true
+                    }
+                  }
+                }
+
+                // Aligned delta % column across ALL rows (including USD/CNY rate delta)
                 Text {
                   id: gasDeltaText
-                  anchors.right: gasPriceText.left
-                  anchors.rightMargin: root.colGap
+                  anchors.right: parent.right
+                  anchors.rightMargin: root.deltaRightInset
                   anchors.baseline: gasPriceText.baseline
                   width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
-                  visible: !modelData.isCldRmb && modelData.changeText !== ""
+                  visible: modelData.changeText !== ""
                   text: modelData.changeText
                   textFormat: Text.PlainText
                   color: modelData.direction > 0
@@ -334,69 +375,10 @@ Panel {
                   font.pixelSize: Style.font.bodySmall
                 }
 
-                // Inline × [factor] input placed in the delta column of the CLD RMB row
-                Row {
-                  id: inlineFactorRow
-                  anchors.right: gasPriceText.left
-                  anchors.rightMargin: Style.space(14)
-                  anchors.verticalCenter: parent.verticalCenter
-                  visible: modelData.isCldRmb === true
-                  spacing: Style.space(4)
-
-                  Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "×"
-                    textFormat: Text.PlainText
-                    color: root.mutedColor
-                    font.family: root.monoFont
-                    font.pixelSize: Style.font.bodySmall
-                  }
-
-                  Rectangle {
-                    width: Style.space(52)
-                    height: Style.space(20)
-                    radius: Style.space(4)
-                    color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
-                    border.width: 1
-                    border.color: factorInput.activeFocus ? root.fgColor : Qt.rgba(1, 1, 1, 0.2)
-
-                    TextInput {
-                      id: factorInput
-                      anchors.fill: parent
-                      anchors.leftMargin: Style.space(4)
-                      anchors.rightMargin: Style.space(4)
-                      verticalAlignment: TextInput.AlignVCenter
-                      horizontalAlignment: TextInput.AlignHCenter
-                      text: String(root.cldFactor)
-                      color: root.fgColor
-                      selectionColor: Qt.rgba(1, 1, 1, 0.28)
-                      selectedTextColor: root.fgColor
-                      font.family: root.monoFont
-                      font.pixelSize: Style.font.bodySmall
-                      maximumLength: 8
-                      selectByMouse: true
-                      clip: true
-
-                      onAccepted: {
-                        root.applyInlineFactor(text, factorInput)
-                        keyCatcher.forceActiveFocus()
-                      }
-                      onEditingFinished: {
-                        root.applyInlineFactor(text, factorInput)
-                      }
-                      Keys.onEscapePressed: function(event) {
-                        text = String(root.cldFactor)
-                        keyCatcher.forceActiveFocus()
-                        event.accepted = true
-                      }
-                    }
-                  }
-                }
-
                 Text {
                   anchors.left: parent.left
-                  anchors.leftMargin: Style.space(16)
-                  anchors.right: modelData.isCldRmb ? inlineFactorRow.left : gasDeltaText.left
+                  anchors.leftMargin: root.sidePad
+                  anchors.right: gasDeltaText.left
                   anchors.rightMargin: root.colGap
                   anchors.baseline: gasPriceText.baseline
                   elide: Text.ElideRight
@@ -410,19 +392,12 @@ Panel {
             }
           }
 
-          // ---- OIL section ----
+          // ---- Oil rows (no section header) ----
           Column {
             width: parent.width
             spacing: Style.space(4)
 
             PanelSeparator { foreground: root.fgColor }
-
-            PanelSectionHeader {
-              text: "OIL"
-              leftPadding: Style.space(16)
-              foreground: root.fgColor
-              fontFamily: root.monoFont
-            }
 
             Repeater {
               model: root.marketState.oilRows
@@ -435,7 +410,7 @@ Panel {
                 Text {
                   id: oilPriceText
                   anchors.right: parent.right
-                  anchors.rightMargin: Style.space(16)
+                  anchors.rightMargin: root.sidePad
                   anchors.verticalCenter: parent.verticalCenter
                   width: root.priceColWidth
                   horizontalAlignment: Text.AlignRight
@@ -452,8 +427,8 @@ Panel {
 
                 Text {
                   id: oilDeltaText
-                  anchors.right: oilPriceText.left
-                  anchors.rightMargin: root.colGap
+                  anchors.right: parent.right
+                  anchors.rightMargin: root.deltaRightInset
                   anchors.baseline: oilPriceText.baseline
                   width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
@@ -469,7 +444,7 @@ Panel {
 
                 Text {
                   anchors.left: parent.left
-                  anchors.leftMargin: Style.space(16)
+                  anchors.leftMargin: root.sidePad
                   anchors.right: oilDeltaText.left
                   anchors.rightMargin: root.colGap
                   anchors.baseline: oilPriceText.baseline
