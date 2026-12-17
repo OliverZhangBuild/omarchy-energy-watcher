@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.oliverzhangbuild.energy-watcher",
+  "name": "Energy Watcher",
+  "version": "1.0.0",
+  "author": "OliverZhangBuild",
+  "license": "MIT",
+  "description": "Live LNG (JKM, SHPGX CLD in USD and RMB), natural gas (Henry Hub, Dutch TTF), crude oil (WTI, Brent), and USD/CNY watcher for the Omarchy bar with a click-to-open market panel.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Energy Watcher",
+    "description": "Monitor live JKM LNG, China CLD landed LNG (USD/MMBtu & RMB/ton), Henry Hub, Dutch TTF, WTI, and Brent prices from the Omarchy bar.",
+    "category": "Info",
+    "aliases": [
+      "energy-watcher",
+      "jkm-watcher",
+      "lng"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "centerEnd",
+    "settings": [
+      {
+        "key": "refreshIntervalMin",
+        "type": "integer",
+        "label": "Refresh interval (minutes)",
+        "description": "How often to poll live energy market prices in the background.",
+        "min": 1,
+        "max": 120,
+        "step": 1,
+        "defaultValue": 15
+      },
+      {
+        "key": "compactBar",
+        "type": "boolean",
+        "label": "Compact bar label",
+        "description": "Show 'LNG 20.26' instead of 'LNG: 20.255 USD/MMBtu' on horizontal bars.",
+        "defaultValue": false
+      }
+    ]
+  }
+}
