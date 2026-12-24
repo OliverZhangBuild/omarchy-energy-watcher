@@ -95,8 +95,20 @@ Panel {
 
   readonly property string tooltip: Model.tooltipText(root.marketState, root.loading)
 
+  readonly property string barChangeText: {
+    var m = root.marketState && root.marketState.ok ? (root.marketState.jkm || root.marketState.cld) : null
+    return m && m.changeText ? m.changeText : ""
+  }
+  readonly property int barDirection: {
+    var m = root.marketState && root.marketState.ok ? (root.marketState.jkm || root.marketState.cld) : null
+    return m ? m.direction : 0
+  }
+
   readonly property color fgColor: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
+  readonly property bool isLightTheme: fgColor.hslLightness < 0.5
+  readonly property color upColor: isLightTheme ? "#15803d" : "#4ade80"
+  readonly property color downColor: isLightTheme ? "#dc2626" : "#f87171"
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
   // Shared column metrics: Name (+ CLD factor) | Price (right) + Unit (left) | Delta % (right)
@@ -311,8 +323,8 @@ Panel {
                   text: modelData.changeText
                   textFormat: Text.PlainText
                   color: modelData.direction > 0
-                    ? "#4ade80"
-                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
+                    ? root.upColor
+                    : (modelData.direction < 0 ? root.downColor : root.mutedColor)
                   font.family: root.monoFont
                   font.pixelSize: Style.font.bodySmall
                 }
@@ -520,8 +532,8 @@ Panel {
                   text: modelData.changeText
                   textFormat: Text.PlainText
                   color: modelData.direction > 0
-                    ? "#4ade80"
-                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
+                    ? root.upColor
+                    : (modelData.direction < 0 ? root.downColor : root.mutedColor)
                   font.family: root.monoFont
                   font.pixelSize: Style.font.bodySmall
                 }

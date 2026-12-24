@@ -12,6 +12,12 @@ BarWidget {
   readonly property var labelParts: rawLabel.split(" ")
   readonly property string barTicker: labelParts.length > 0 ? labelParts[0] : "JKM"
   readonly property string barPrice: labelParts.length > 1 ? labelParts.slice(1).join(" ") : ""
+  readonly property string barChangeText: panelLoader.item ? panelLoader.item.barChangeText : ""
+  readonly property int barDirection: panelLoader.item ? panelLoader.item.barDirection : 0
+  readonly property bool isLightBar: button.foreground.hslLightness < 0.5
+  readonly property color upColor: isLightBar ? "#15803d" : "#4ade80"
+  readonly property color downColor: isLightBar ? "#dc2626" : "#f87171"
+  readonly property color flatColor: Qt.rgba(button.foreground.r, button.foreground.g, button.foreground.b, 0.6)
 
   function injectPanel() {
     var target = panelLoader.item
@@ -105,6 +111,18 @@ BarWidget {
         textFormat: Text.PlainText
         text: root.barPrice
         color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
+
+      Text {
+        visible: !root.vertical && root.barChangeText !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.barChangeText
+        color: root.barDirection > 0
+          ? root.upColor
+          : (root.barDirection < 0 ? root.downColor : root.flatColor)
         font.family: button.fontFamily
         font.pixelSize: button.fontSize
       }
