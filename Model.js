@@ -120,9 +120,9 @@ function buildRows(state) {
       cldRmb = {
         price: rmbVal,
         priceText: Math.round(rmbVal).toString(),
-        changePct: state.cny.changePct,
-        changeText: state.cny.changeText,
-        direction: state.cny.direction,
+        changePct: null,
+        changeText: "",
+        direction: 0,
         source: "calc",
         asOf: state.cld.asOf
       }
@@ -131,11 +131,11 @@ function buildRows(state) {
   state.cldRmb = cldRmb
   state.spread = buildSpreadMetric(state.brent, state.wti)
 
-  var cnyLabel = "Xe = " + (state.cny ? state.cny.priceText : "--")
+  var cldLabel = state.cny ? ("CLD (" + formatNumber(state.cny.price, 2) + ")") : "CLD"
   state.gasRows = [
     makeRow("JKM", state.jkm, "USD/MMBtu"),
-    makeRow("CLD", state.cld, "USD/MMBtu"),
-    makeRow(cnyLabel, cldRmb, "元/吨", { isCldRmb: true }),
+    makeRow(cldLabel, state.cld, "USD/MMBtu"),
+    makeRow("", cldRmb, "元/吨", { isCldRmb: true }),
     makeRow("HH", state.henry, "USD/MMBtu"),
     makeRow("TTF", state.ttf, "EUR/MWh")
   ]
