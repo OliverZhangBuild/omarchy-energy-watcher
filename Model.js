@@ -78,7 +78,9 @@ function makeRow(name, metric, unit, extra) {
     changeText: metric ? clean(metric.changeText, 12) : "",
     direction: metric ? metric.direction : 0,
     source: metric ? clean(metric.source, 24) : "",
-    isCldRmb: false
+    isCld: false,
+    altPriceText: "",
+    altUnit: ""
   }
   if (extra) {
     for (var k in extra) {
@@ -131,11 +133,14 @@ function buildRows(state) {
   state.cldRmb = cldRmb
   state.spread = buildSpreadMetric(state.brent, state.wti)
 
-  var cldLabel = state.cny ? ("CLD (" + formatNumber(state.cny.price, 2) + ")") : "CLD"
+  var cldLabel = state.cny ? ("CLD - " + formatNumber(state.cny.price, 2) + " |") : "CLD |"
   state.gasRows = [
     makeRow("JKM", state.jkm, "USD/MMBtu"),
-    makeRow(cldLabel, state.cld, "USD/MMBtu"),
-    makeRow("", cldRmb, "元/吨", { isCldRmb: true }),
+    makeRow(cldLabel, state.cld, "USD/MMBtu", {
+      isCld: true,
+      altPriceText: cldRmb ? clean(cldRmb.priceText, 16) : "--",
+      altUnit: "元/吨"
+    }),
     makeRow("HH", state.henry, "USD/MMBtu"),
     makeRow("TTF", state.ttf, "EUR/MWh")
   ]

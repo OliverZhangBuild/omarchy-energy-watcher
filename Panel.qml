@@ -99,14 +99,15 @@ Panel {
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  // Shared column metrics: Name | Price (right-aligned) + Unit (left-aligned) | Delta % (right-aligned)
+  // Shared column metrics: Name (+ CLD factor) | Price (right) + Unit (left) | Delta % (right)
   readonly property real sidePad: Style.space(16)
   readonly property real deltaColWidth: Style.space(62)
-  readonly property real unitColWidth: Style.space(90)
-  readonly property real priceNumWidth: Style.space(68)
+  readonly property real unitColWidth: Style.space(88)
+  readonly property real priceNumWidth: Style.space(64)
   readonly property real priceUnitGap: Style.space(6)
-  readonly property real colGap: Style.space(8)
+  readonly property real colGap: Style.space(10)
   readonly property real unitRightInset: sidePad + deltaColWidth + colGap
+  readonly property real valueSlotWidth: priceNumWidth + priceUnitGap + unitColWidth
 
   function open() {
     openedFromHotkey = false
@@ -201,7 +202,7 @@ Panel {
     open: root.opened
     centerOnBar: true
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(400))
+    contentWidth: panel.fittedContentWidth(Style.space(440))
     contentHeight: panel.fittedContentHeight(contentColumn.implicitHeight)
 
     PanelKeyCatcher {
@@ -291,7 +292,10 @@ Panel {
               model: root.marketState.gasRows
 
               Item {
+                id: gasRowItem
                 required property var modelData
+                property bool hoverFlipped: false
+                readonly property bool showAlt: modelData.isCld === true && (hoverFlipped || factorInput.activeFocus)
                 width: contentColumn.width
                 height: Style.space(24)
 
@@ -300,7 +304,7 @@ Panel {
                   id: gasDeltaText
                   anchors.right: parent.right
                   anchors.rightMargin: root.sidePad
-                  anchors.baseline: gasPriceText.baseline
+                  anchors.verticalCenter: parent.verticalCenter
                   width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
                   visible: modelData.changeText !== ""
@@ -313,49 +317,143 @@ Panel {
                   font.pixelSize: Style.font.bodySmall
                 }
 
-                // Col 2b (Middle-right): Unit, left-aligned on a shared vertical line
-                Text {
-                  id: gasUnitText
+                // Col 2 (Middle): Price (right-aligned) + Unit (left-aligned), flips to RMB on hover for CLD
+                Item {
+                  id: gasValueSlot
                   anchors.right: parent.right
                   anchors.rightMargin: root.unitRightInset
-                  anchors.baseline: gasPriceText.baseline
-                  width: root.unitColWidth
-                  horizontalAlignment: Text.AlignLeft
-                  elide: Text.ElideRight
-                  text: modelData.unit
-                  textFormat: Text.PlainText
-                  color: root.fgColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.body
-                  font.bold: true
-                }
-
-                // Col 2a (Middle-left): Price number, right-aligned to the unit column
-                Text {
-                  id: gasPriceText
-                  anchors.right: gasUnitText.left
-                  anchors.rightMargin: root.priceUnitGap
                   anchors.verticalCenter: parent.verticalCenter
-                  width: modelData.isCldRmb ? implicitWidth : root.priceNumWidth
-                  horizontalAlignment: Text.AlignRight
-                  elide: Text.ElideRight
-                  text: modelData.priceText
-                  textFormat: Text.PlainText
-                  color: root.fgColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.body
-                  font.bold: true
+                  width: root.valueSlotWidth
+                  height: parent.height
+
+                  // Front face: primary quote (e.g., 20.901 USD/MMBtu)
+                  Item {
+                    id: frontFace
+                    anchors.fill: parent
+                    opacity: gasRowItem.showAlt ? 0 : 1
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                    transform: Rotation {
+                      origin.x: frontFace.width / 2
+                      origin.y: frontFace.height / 2
+                      axis { x: 1; y: 0; z: 0 }
+                      angle: gasRowItem.showAlt ? 90 : 0
+                      Behavior on angle { NumberAnimation { duration: 150; easing.type: Easing.InOutCubic } }
+                    }
+
+                    Text {
+                      id: gasUnitText
+                      anchors.right: parent.right
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: root.unitColWidth
+                      horizontalAlignment: Text.AlignLeft
+                      elide: Text.ElideRight
+                      text: modelData.unit
+                      textFormat: Text.PlainText
+                      color: root.fgColor
+                      font.family: root.monoFont
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+
+                    Text {
+                      id: gasPriceText
+                      anchors.right: gasUnitText.left
+                      anchors.rightMargin: root.priceUnitGap
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: root.priceNumWidth
+                      horizontalAlignment: Text.AlignRight
+                      elide: Text.ElideRight
+                      text: modelData.priceText
+                      textFormat: Text.PlainText
+                      color: root.fgColor
+                      font.family: root.monoFont
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+                  }
+
+                  // Back face (CLD only): RMB/ton quote (e.g., 7193 元/吨)
+                  Item {
+                    id: backFace
+                    anchors.fill: parent
+                    visible: modelData.isCld === true
+                    opacity: gasRowItem.showAlt ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                    transform: Rotation {
+                      origin.x: backFace.width / 2
+                      origin.y: backFace.height / 2
+                      axis { x: 1; y: 0; z: 0 }
+                      angle: gasRowItem.showAlt ? 0 : -90
+                      Behavior on angle { NumberAnimation { duration: 150; easing.type: Easing.InOutCubic } }
+                    }
+
+                    Text {
+                      id: altUnitText
+                      anchors.right: parent.right
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: root.unitColWidth
+                      horizontalAlignment: Text.AlignLeft
+                      elide: Text.ElideRight
+                      text: modelData.altUnit
+                      textFormat: Text.PlainText
+                      color: root.fgColor
+                      font.family: root.monoFont
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+
+                    Text {
+                      id: altPriceText
+                      anchors.right: altUnitText.left
+                      anchors.rightMargin: root.priceUnitGap
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: root.priceNumWidth
+                      horizontalAlignment: Text.AlignRight
+                      elide: Text.ElideRight
+                      text: modelData.altPriceText
+                      textFormat: Text.PlainText
+                      color: root.fgColor
+                      font.family: root.monoFont
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+                  }
+
+                  MouseArea {
+                    anchors.fill: parent
+                    enabled: modelData.isCld === true
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: gasRowItem.hoverFlipped = true
+                    onExited: gasRowItem.hoverFlipped = false
+                    onClicked: gasRowItem.hoverFlipped = !gasRowItem.hoverFlipped
+                  }
                 }
 
-                // Inline editable factor box tucked right next to RMB price
+                // Col 1 (Left): Ticker / Name (CLD shows "CLD - 6.69 |" followed by factor box)
+                Text {
+                  id: gasNameText
+                  anchors.left: parent.left
+                  anchors.leftMargin: root.sidePad
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: modelData.isCld === true ? implicitWidth : Math.max(0, gasValueSlot.x - root.sidePad - root.colGap)
+                  elide: Text.ElideRight
+                  text: modelData.name
+                  textFormat: Text.PlainText
+                  color: root.mutedColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                }
+
+                // Compact inline editable factor box right after "CLD - 6.69 |"
                 Rectangle {
                   id: factorBox
-                  anchors.right: gasPriceText.left
-                  anchors.rightMargin: Style.space(8)
+                  anchors.left: gasNameText.right
+                  anchors.leftMargin: Style.space(5)
                   anchors.verticalCenter: parent.verticalCenter
-                  visible: modelData.isCldRmb === true
-                  width: Style.space(46)
-                  height: Style.space(20)
+                  visible: modelData.isCld === true
+                  width: Style.space(40)
+                  height: Style.space(18)
                   radius: Style.space(4)
                   color: factorInput.activeFocus ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
                   border.width: 1
@@ -364,8 +462,8 @@ Panel {
                   TextInput {
                     id: factorInput
                     anchors.fill: parent
-                    anchors.leftMargin: Style.space(4)
-                    anchors.rightMargin: Style.space(4)
+                    anchors.leftMargin: Style.space(3)
+                    anchors.rightMargin: Style.space(3)
                     verticalAlignment: TextInput.AlignVCenter
                     horizontalAlignment: TextInput.AlignHCenter
                     text: String(root.cldFactor)
@@ -391,21 +489,6 @@ Panel {
                       event.accepted = true
                     }
                   }
-                }
-
-                // Col 1 (Left): Ticker / Name
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: root.sidePad
-                  anchors.right: gasPriceText.left
-                  anchors.rightMargin: root.colGap
-                  anchors.baseline: gasPriceText.baseline
-                  elide: Text.ElideRight
-                  text: modelData.name
-                  textFormat: Text.PlainText
-                  color: root.mutedColor
-                  font.family: root.monoFont
-                  font.pixelSize: modelData.isCldRmb ? Style.font.bodySmall : Style.font.body
                 }
               }
             }
