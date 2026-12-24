@@ -8,6 +8,11 @@ BarWidget {
   id: root
   moduleName: "io.github.oliverzhangbuild.energy-watcher"
 
+  readonly property string rawLabel: panelLoader.item ? panelLoader.item.label : "JKM --.--"
+  readonly property var labelParts: rawLabel.split(" ")
+  readonly property string barTicker: labelParts.length > 0 ? labelParts[0] : "JKM"
+  readonly property string barPrice: labelParts.length > 1 ? labelParts.slice(1).join(" ") : ""
+
   function injectPanel() {
     var target = panelLoader.item
     if (!target) return
@@ -65,8 +70,9 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: panelLoader.item ? panelLoader.item.label : "LNG: --"
-    fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+    labelVisible: false
+    hasVisualContent: true
+    fixedWidth: root.vertical ? -1 : content.implicitWidth + Style.space(17)
     active: root.opened
     tooltipText: panelLoader.item ? panelLoader.item.tooltip : "Energy Watcher"
     Accessible.role: Accessible.Button
@@ -75,6 +81,33 @@ BarWidget {
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.MiddleButton) root.refresh()
       else if (buttonCode === Qt.LeftButton) root.togglePanel()
+    }
+
+    Row {
+      id: content
+      scale: button.pressScale || 1
+      anchors.centerIn: parent
+      spacing: Style.space(6)
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.barTicker
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        font.bold: true
+      }
+
+      Text {
+        visible: !root.vertical && root.barPrice !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.barPrice
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
     }
   }
 }
