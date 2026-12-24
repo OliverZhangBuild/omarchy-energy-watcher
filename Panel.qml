@@ -99,12 +99,14 @@ Panel {
   readonly property color mutedColor: root.bar ? Qt.darker(root.bar.foreground, 1.35) : Commons.Color.muted
   readonly property string monoFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  // Shared column metrics so Delta % aligns vertically across EVERY row (including USD/CNY).
+  // Shared column metrics: Name | Price (right-aligned) + Unit (left-aligned) | Delta % (right-aligned)
   readonly property real sidePad: Style.space(16)
-  readonly property real priceColWidth: Style.space(152)
-  readonly property real deltaColWidth: Style.space(66)
-  readonly property real colGap: Style.space(10)
-  readonly property real deltaRightInset: sidePad + priceColWidth + colGap
+  readonly property real deltaColWidth: Style.space(62)
+  readonly property real unitColWidth: Style.space(90)
+  readonly property real priceNumWidth: Style.space(68)
+  readonly property real priceUnitGap: Style.space(6)
+  readonly property real colGap: Style.space(8)
+  readonly property real unitRightInset: sidePad + deltaColWidth + colGap
 
   function open() {
     openedFromHotkey = false
@@ -293,17 +295,34 @@ Panel {
                 width: contentColumn.width
                 height: Style.space(24)
 
+                // Col 3 (Right): Delta %
                 Text {
-                  id: gasPriceText
+                  id: gasDeltaText
                   anchors.right: parent.right
                   anchors.rightMargin: root.sidePad
-                  anchors.verticalCenter: parent.verticalCenter
-                  width: modelData.isCldRmb ? implicitWidth : root.priceColWidth
+                  anchors.baseline: gasPriceText.baseline
+                  width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
+                  visible: modelData.changeText !== ""
+                  text: modelData.changeText
+                  textFormat: Text.PlainText
+                  color: modelData.direction > 0
+                    ? "#4ade80"
+                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                // Col 2b (Middle-right): Unit, left-aligned on a shared vertical line
+                Text {
+                  id: gasUnitText
+                  anchors.right: parent.right
+                  anchors.rightMargin: root.unitRightInset
+                  anchors.baseline: gasPriceText.baseline
+                  width: root.unitColWidth
+                  horizontalAlignment: Text.AlignLeft
                   elide: Text.ElideRight
-                  text: modelData.unit !== ""
-                    ? (modelData.priceText + " " + modelData.unit)
-                    : modelData.priceText
+                  text: modelData.unit
                   textFormat: Text.PlainText
                   color: root.fgColor
                   font.family: root.monoFont
@@ -311,7 +330,24 @@ Panel {
                   font.bold: true
                 }
 
-                // Inline editable factor box (no × symbol) tucked right next to RMB price
+                // Col 2a (Middle-left): Price number, right-aligned to the unit column
+                Text {
+                  id: gasPriceText
+                  anchors.right: gasUnitText.left
+                  anchors.rightMargin: root.priceUnitGap
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: modelData.isCldRmb ? implicitWidth : root.priceNumWidth
+                  horizontalAlignment: Text.AlignRight
+                  elide: Text.ElideRight
+                  text: modelData.priceText
+                  textFormat: Text.PlainText
+                  color: root.fgColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
+
+                // Inline editable factor box tucked right next to RMB price
                 Rectangle {
                   id: factorBox
                   anchors.right: gasPriceText.left
@@ -357,28 +393,11 @@ Panel {
                   }
                 }
 
-                // Aligned delta % column across ALL rows (including USD/CNY rate delta)
-                Text {
-                  id: gasDeltaText
-                  anchors.right: parent.right
-                  anchors.rightMargin: root.deltaRightInset
-                  anchors.baseline: gasPriceText.baseline
-                  width: root.deltaColWidth
-                  horizontalAlignment: Text.AlignRight
-                  visible: modelData.changeText !== ""
-                  text: modelData.changeText
-                  textFormat: Text.PlainText
-                  color: modelData.direction > 0
-                    ? "#4ade80"
-                    : (modelData.direction < 0 ? "#f87171" : root.mutedColor)
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.bodySmall
-                }
-
+                // Col 1 (Left): Ticker / Name
                 Text {
                   anchors.left: parent.left
                   anchors.leftMargin: root.sidePad
-                  anchors.right: gasDeltaText.left
+                  anchors.right: gasPriceText.left
                   anchors.rightMargin: root.colGap
                   anchors.baseline: gasPriceText.baseline
                   elide: Text.ElideRight
@@ -408,27 +427,9 @@ Panel {
                 height: Style.space(24)
 
                 Text {
-                  id: oilPriceText
-                  anchors.right: parent.right
-                  anchors.rightMargin: root.sidePad
-                  anchors.verticalCenter: parent.verticalCenter
-                  width: root.priceColWidth
-                  horizontalAlignment: Text.AlignRight
-                  elide: Text.ElideRight
-                  text: modelData.unit !== ""
-                    ? (modelData.priceText + " " + modelData.unit)
-                    : modelData.priceText
-                  textFormat: Text.PlainText
-                  color: root.fgColor
-                  font.family: root.monoFont
-                  font.pixelSize: Style.font.body
-                  font.bold: true
-                }
-
-                Text {
                   id: oilDeltaText
                   anchors.right: parent.right
-                  anchors.rightMargin: root.deltaRightInset
+                  anchors.rightMargin: root.sidePad
                   anchors.baseline: oilPriceText.baseline
                   width: root.deltaColWidth
                   horizontalAlignment: Text.AlignRight
@@ -443,9 +444,41 @@ Panel {
                 }
 
                 Text {
+                  id: oilUnitText
+                  anchors.right: parent.right
+                  anchors.rightMargin: root.unitRightInset
+                  anchors.baseline: oilPriceText.baseline
+                  width: root.unitColWidth
+                  horizontalAlignment: Text.AlignLeft
+                  elide: Text.ElideRight
+                  text: modelData.unit
+                  textFormat: Text.PlainText
+                  color: root.fgColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
+
+                Text {
+                  id: oilPriceText
+                  anchors.right: oilUnitText.left
+                  anchors.rightMargin: root.priceUnitGap
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: root.priceNumWidth
+                  horizontalAlignment: Text.AlignRight
+                  elide: Text.ElideRight
+                  text: modelData.priceText
+                  textFormat: Text.PlainText
+                  color: root.fgColor
+                  font.family: root.monoFont
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
+
+                Text {
                   anchors.left: parent.left
                   anchors.leftMargin: root.sidePad
-                  anchors.right: oilDeltaText.left
+                  anchors.right: oilPriceText.left
                   anchors.rightMargin: root.colGap
                   anchors.baseline: oilPriceText.baseline
                   elide: Text.ElideRight
